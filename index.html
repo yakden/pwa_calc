@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4F46E5">
+    <meta name="description" content="Учет рабочих поездок и расчет заработка">
+    <title>Учет поездок</title>
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <!-- React & Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Lucide Icons Components
+        const Car = () => <i data-lucide="car"></i>;
+        const Clock = () => <i data-lucide="clock"></i>;
+        const DollarSign = () => <i data-lucide="dollar-sign"></i>;
+        const Fuel = () => <i data-lucide="fuel"></i>;
+        const Plus = () => <i data-lucide="plus"></i>;
+        const Calendar = () => <i data-lucide="calendar"></i>;
+        const TrendingUp = () => <i data-lucide="trending-up"></i>;
+        const Save = () => <i data-lucide="save"></i>;
+
+        function DriverWorkTracker() {
+          const [entries, setEntries] = useState([]);
+          const [formData, setFormData] = useState({
+            date: new Date().toISOString().split('T')[0],
+            mileage: '',
+            hours: '6',
+            hourlyRate: '23',
+            fuelPrice: '',
+            fuelConsumption: '7'
+          });
+          const [settings, setSettings] = useState({
+            defaultHourlyRate: '23',
+            defaultFuelConsumption: '7',
+            defaultFuelPrice: ''
+          });
+          const [showSettings, setShowSettings] = useState(false);
+
+          useEffect(() => {
+            const savedEntries = localStorage.getItem('driverEntries');
+            const savedSettings = localStorage.getItem('driverSettings');
+            
+            if (savedEntries) {
+              setEntries(JSON.parse(savedEntries));
+            }
+            if (savedSettings) {
+              const parsed = JSON.parse(savedSettings);
+              setSettings(parsed);
+              setFormData(prev => ({
+                ...prev,
+                hours: '6',
+                hourlyRate: parsed.defaultHourlyRate || '23',
+                fuelConsumption: parsed.defaultFuelConsumption || '7',
+                fuelPrice: parsed.defaultFuelPrice || ''
+              }));
+            }
+            
+            lucide.createIcons();
+          }, []);
+
+          useEffect(() => {
+            if (entries.length > 0) {
+              localStorage.setItem('driverEntries', JSON.stringify(entries));
+            }
+            lucide.createIcons();
+          }, [entries, showSettings]);
+
+          // Автоматическое сохранение настроек
+          useEffect(() => {
+            localStorage.setItem('driverSettings', JSON.stringify(settings));
+            setFormData(prev => ({
+              ...prev,
+              hours: '6',
+              hourlyRate: settings.defaultHourlyRate,
+              fuelConsumption: settings.defaultFuelConsumption,
+              fuelPrice: settings.defaultFuelPrice
+            }));
+          }, [settings]);
+
+          const calculateFuelCost = (mileage, consumption, price) => {
+            return (mileage * consumption / 100) * price;
+          };
+
+          const handleSubmit = () => {
+            const { date, mileage, hours, hourlyRate, fuelPrice, fuelConsumption } = formData;
+            
+            if (!mileage || !hours || !hourlyRate || !fuelPrice) {
+              alert('Пожалуйста, заполните все поля');
+              return;
+            }
+
+            const hourlyPay = parseFloat(hours) * parseFloat(hourlyRate);
+            const fuelCost = calculateFuelCost(
+              parseFloat(mileage),
+              parseFloat(fuelConsumption),
+              parseFloat(fuelPrice)
+            );
+            const total = hourlyPay + fuelCost;
+
+            const newEntry = {
+              id: Date.now(),
+              date,
+              mileage: parseFloat(mileage),
+              hours: parseFloat(hours),
+              hourlyRate: parseFloat(hourlyRate),
+              fuelPrice: parseFloat(fuelPrice),
+              fuelConsumption: parseFloat(fuelConsumption),
+              hourlyPay: hourlyPay.toFixed(2),
+              fuelCost: fuelCost.toFixed(2),
+              total: total.toFixed(2)
+            };
+
+            setEntries([newEntry, ...entries]);
+            
+            setFormData({
+              date: new Date().toISOString().split('T')[0],
+              mileage: '',
+              hours: '6',
+              hourlyRate: formData.hourlyRate,
+              fuelPrice: formData.fuelPrice,
+              fuelConsumption: formData.fuelConsumption
+            });
+          };
+
+          const handleSaveSettings = () => {
+            setShowSettings(false);
+          };
+
+          const handleDelete = (id) => {
+            const newEntries = entries.filter(e => e.id !== id);
+            setEntries(newEntries);
+            if (newEntries.length === 0) {
+              localStorage.removeItem('driverEntries');
+            }
+          };
+
+          const stats = {
+            totalEarnings: entries.reduce((sum, e) => sum + parseFloat(e.total), 0),
+            totalHours: entries.reduce((sum, e) => sum + e.hours, 0),
+            totalMileage: entries.reduce((sum, e) => sum + e.mileage, 0),
+            totalFuelCost: entries.reduce((sum, e) => sum + parseFloat(e.fuelCost), 0)
+          };
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+              <div className="max-w-4xl mx-auto p-4 pb-20">
+                <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl">
+                        <Car />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-bold text-gray-800">Учет поездок</h1>
+                        <p className="text-sm text-gray-500">Рабочий трекер</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowSettings(!showSettings)}
+                      className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                    >
+                      <Save />
+                    </button>
+                  </div>
+                </div>
+
+                {showSettings && (
+                  <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
+                    <h2 className="text-lg font-semibold mb-4 text-gray-800">Настройки по умолчанию</h2>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Ставка за час (zł)
+                        </label>
+                        <input
+                          type="number"
+                          value={settings.defaultHourlyRate}
+                          onChange={(e) => setSettings({...settings, defaultHourlyRate: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="23"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Расход топлива (л/100км)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={settings.defaultFuelConsumption}
+                          onChange={(e) => setSettings({...settings, defaultFuelConsumption: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="7"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Цена топлива (zł/л)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={settings.defaultFuelPrice}
+                          onChange={(e) => setSettings({...settings, defaultFuelPrice: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="6.50"
+                        />
+                      </div>
+                      <button
+                        onClick={handleSaveSettings}
+                        className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white py-3 rounded-xl font-medium hover:shadow-lg transition-all"
+                      >
+                        Закрыть настройки
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                  <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl shadow-lg p-5 text-white">
+                    <div className="flex items-center gap-2 mb-2">
+                      <TrendingUp />
+                      <span className="text-sm font-medium opacity-90">Всего заработано</span>
+                    </div>
+                    <p className="text-2xl font-bold">{stats.totalEarnings.toFixed(2)} zł</p>
+                  </div>
+                  
+                  <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-lg p-5 text-white">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Clock />
+                      <span className="text-sm font-medium opacity-90">Всего часов</span>
+                    </div>
+                    <p className="text-2xl font-bold">{stats.totalHours.toFixed(1)} ч</p>
+                  </div>
+                  
+                  <div className="bg-gradient-to-br from-purple-500 to-pink-600 rounded-2xl shadow-lg p-5 text-white">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Car />
+                      <span className="text-sm font-medium opacity-90">Всего пробег</span>
+                    </div>
+                    <p className="text-2xl font-bold">{stats.totalMileage.toFixed(0)} км</p>
+                  </div>
+                  
+                  <div className="bg-gradient-to-br from-orange-500 to-red-600 rounded-2xl shadow-lg p-5 text-white">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Fuel />
+                      <span className="text-sm font-medium opacity-90">Расход топлива</span>
+                    </div>
+                    <p className="text-2xl font-bold">{stats.totalFuelCost.toFixed(2)} zł</p>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-800">
+                    <Plus />
+                    Добавить запись
+                  </h2>
+                  
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <Calendar /> Дата
+                        </label>
+                        <input
+                          type="date"
+                          value={formData.date}
+                          onChange={(e) => setFormData({...formData, date: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <Car /> Пробег (км)
+                        </label>
+                        <input
+                          type="number"
+                          value={formData.mileage}
+                          onChange={(e) => setFormData({...formData, mileage: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="150"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <Clock /> Часы работы
+                        </label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={formData.hours}
+                          onChange={(e) => setFormData({...formData, hours: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="6"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <DollarSign /> Ставка (zł/час)
+                        </label>
+                        <input
+                          type="number"
+                          value={formData.hourlyRate}
+                          onChange={(e) => setFormData({...formData, hourlyRate: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="23"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          <Fuel /> Цена топлива (zł/л)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={formData.fuelPrice}
+                          onChange={(e) => setFormData({...formData, fuelPrice: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="6.50"
+                        />
+                      </div>
+                      
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Расход (л/100км)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={formData.fuelConsumption}
+                          onChange={(e) => setFormData({...formData, fuelConsumption: e.target.value})}
+                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="7"
+                        />
+                      </div>
+                    </div>
+                    
+                    <button
+                      onClick={handleSubmit}
+                      className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white py-4 rounded-xl font-semibold text-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                    >
+                      <Plus />
+                      Добавить запись
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {entries.map((entry) => (
+                    <div key={entry.id} className="bg-white rounded-xl shadow-md p-5 hover:shadow-lg transition-shadow">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <p className="text-lg font-bold text-gray-800">
+                            {entry.total} zł
+                          </p>
+                          <p className="text-sm text-gray-500">{entry.date}</p>
+                        </div>
+                        <button
+                          onClick={() => handleDelete(entry.id)}
+                          className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors text-sm"
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div className="flex items-center gap-2 text-gray-600">
+                          <Clock />
+                          <span>{entry.hours} ч × {entry.hourlyRate} zł = {entry.hourlyPay} zł</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-gray-600">
+                          <Car />
+                          <span>{entry.mileage} км</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-gray-600 col-span-2">
+                          <Fuel />
+                          <span>Топливо: {entry.fuelCost} zł</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {entries.length === 0 && (
+                    <div className="text-center py-12 text-gray-400">
+                      <Car />
+                      <p>Пока нет записей</p>
+                      <p className="text-sm">Добавьте первую запись о поездке</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        ReactDOM.render(<DriverWorkTracker />, document.getElementById('root'));
+    </script>
+    
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('Service Worker registered'))
+                    .catch(err => console.log('Service Worker registration failed'));
+            });
+        }
+    </script>
+</body>
+</html>
